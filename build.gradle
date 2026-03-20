@@ -78,7 +78,8 @@ openApiGenerate {
         dateLibrary: "java8",
         library: "resttemplate",
         useJakartaEe: "false",
-        serializationLibrary: "jackson"
+        serializationLibrary: "jackson",
+        generateBuilders: "true"
     ]
 }
 
