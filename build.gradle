@@ -5,7 +5,7 @@ plugins {
 }
 
 group = 'com.mixam.artifex'
-version = '0.0.1'
+version = '0.0.2'
 description = 'artifex-api-java-sdk'
 
 java {
