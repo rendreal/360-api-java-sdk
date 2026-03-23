@@ -68,7 +68,7 @@ dependencies {
 
 openApiGenerate {
     generatorName = "java"
-    inputSpec = "$projectDir/src/main/resources/openapi.json"
+    remoteInputSpec = "https://artifex.artifex-staging.mixam.co.uk/api/schema"
     outputDir = "$projectDir/target"
     apiPackage = "com.artifex.api"
     modelPackage = "com.artifex.model"
