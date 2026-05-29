@@ -68,7 +68,7 @@ dependencies {
 
 openApiGenerate {
     generatorName = "java"
-    remoteInputSpec = "https://artifex.artifex-staging.mixam.co.uk/api/schema"
+    remoteInputSpec = "https://360.prod.rendreal.ai/api/schema"
     outputDir = "$projectDir/target"
     apiPackage = "com.artifex.api"
     modelPackage = "com.artifex.model"
