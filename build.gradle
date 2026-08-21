@@ -4,8 +4,8 @@ plugins {
     id 'org.openapi.generator' version '7.11.0'
 }
 
-group = 'com.mixam.artifex'
-description = 'artifex-api-java-sdk'
+group = 'com.rendreal.artifex'
+description = '360-api-java-sdk'
 
 // 1. Dynamic Versioning for Local Snapshots
 if (project.hasProperty('local') && !project.version.toString().endsWith('-SNAPSHOT')) {
@@ -21,18 +21,18 @@ publishing {
     publications {
         mavenJava(MavenPublication) {
             from components.java
-            groupId = 'com.mixam.artifex'
-            artifactId = 'artifex-api-java-sdk'
+            groupId = 'com.rendreal.artifex'
+            artifactId = '360-api-java-sdk'
             version = project.version
 
             pom {
-                name = 'artifex-api-java-sdk'
-                description = 'artifex-api-java-sdk'
-                url = 'https://github.com/mixam-platform/artifex-api-java-sdk'
+                name = '360-api-java-sdk'
+                description = 'Java SDK for the Rendreal 360 API'
+                url = 'https://github.com/rendreal/360-api-java-sdk'
                 scm {
-                    connection = 'scm:git:https://github.com/mixam-platform/artifex-api-java-sdk.git'
-                    developerConnection = 'scm:git:https://github.com/mixam-platform/artifex-api-java-sdk.git'
-                    url = 'https://github.com/mixam-platform/artifex-api-java-sdk'
+                    connection = 'scm:git:https://github.com/rendreal/360-api-java-sdk.git'
+                    developerConnection = 'scm:git:https://github.com/rendreal/360-api-java-sdk.git'
+                    url = 'https://github.com/rendreal/360-api-java-sdk'
                 }
             }
         }
@@ -44,7 +44,7 @@ publishing {
         } else {
             maven {
                 name = "GitHubPackages"
-                url = uri("https://maven.pkg.github.com/mixam-platform/packages")
+                url = uri("https://maven.pkg.github.com/rendreal/packages")
                 credentials {
                     username = System.getenv("GITHUB_ACTOR")
                     password = System.getenv("GITHUB_TOKEN")
@@ -85,9 +85,9 @@ openApiGenerate {
     }
 
     outputDir = "$projectDir/target"
-    apiPackage = "com.artifex.api"
-    modelPackage = "com.artifex.model"
-    invokerPackage = "com.artifex.invoker"
+    apiPackage = "com.rendreal.artifex.api"
+    modelPackage = "com.rendreal.artifex.model"
+    invokerPackage = "com.rendreal.artifex.invoker"
     configOptions = [
             dateLibrary: "java8",
             library: "resttemplate",
@@ -107,6 +107,16 @@ sourceSets {
 
 clean {
     delete "$projectDir/target"
+}
+
+// The generator overwrites the files it emits but never removes ones it no
+// longer emits, so the com.artifex -> com.rendreal.artifex rename would leave
+// the old tree sitting in target/ on any existing checkout and compile it into
+// the jar alongside the new one. Clear the generated sources each run.
+tasks.named('openApiGenerate') {
+    doFirst {
+        delete "$projectDir/target/src"
+    }
 }
 
 tasks.named('compileJava') {
