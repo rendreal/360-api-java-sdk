@@ -1,4 +1,4 @@
-name: Release artifex-api-java-sdk
+name: Release 360-api-java-sdk
 
 on:
   workflow_dispatch
@@ -20,6 +20,9 @@ jobs:
           cache: 'gradle'
       - name: Build and Publish
         env:
+          # Publishing targets rendreal/packages. The repo's own GITHUB_TOKEN
+          # cannot write there, so this PAT must carry write:packages for the
+          # rendreal org as well as the read it already has for mixam-platform.
           GITHUB_TOKEN: ${{ secrets.PACKAGES_ACCESS_TOKEN }}
         run: |
           ./gradlew publish
