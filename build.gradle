@@ -13,7 +13,12 @@ if (project.hasProperty('local') && !project.version.toString().endsWith('-SNAPS
 }
 
 java {
-    sourceCompatibility = '21'
+    // A toolchain rather than sourceCompatibility: the shared license-audit
+    // workflow runs ./gradlew assemble without a setup-java step, so the build
+    // has to pin its own JDK instead of inheriting the runner's default.
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
     withSourcesJar()
 }
 
