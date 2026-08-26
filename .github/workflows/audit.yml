@@ -1,0 +1,20 @@
+name: License Audit
+
+on:
+  # push-to-default is the trigger that matters: the reusable workflow only
+  # syncs its report to rendreal/.github/data when github.ref is the default
+  # branch, so a PR-only trigger would never refresh the central portal.
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  license-check:
+    # 'distributed', not 'saas' — this SDK ships as a jar to GitHub Packages
+    # and is consumed by third parties, so plain GPL is a real risk here and
+    # not just AGPL/SSPL.
+    uses: rendreal/.github/.github/workflows/license-audit-reusable.yml@main
+    with:
+      repo_type: distributed
+    secrets: inherit
