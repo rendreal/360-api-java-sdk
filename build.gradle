@@ -43,8 +43,13 @@ publishing {
             mavenLocal()
         } else {
             maven {
+                // Scoped to this SDK's own repo rather than the shared
+                // rendreal/packages host. Maven package visibility is inherited
+                // from the linked repo with no per-package override, so this is
+                // what lets the SDK be public without also publishing the
+                // Cimpress API clients that live in rendreal/packages.
                 name = "GitHubPackages"
-                url = uri("https://maven.pkg.github.com/rendreal/packages")
+                url = uri("https://maven.pkg.github.com/rendreal/360-api-java-sdk")
                 credentials {
                     username = System.getenv("GITHUB_ACTOR")
                     password = System.getenv("GITHUB_TOKEN")

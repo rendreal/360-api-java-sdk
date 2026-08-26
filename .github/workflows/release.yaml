@@ -9,6 +9,9 @@ env:
 jobs:
   release:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -18,12 +21,11 @@ jobs:
           distribution: 'corretto'
           java-version: '21'
           cache: 'gradle'
+      # Publishing targets this repo's own package registry, so the built-in
+      # GITHUB_TOKEN from the workflow env is enough given packages: write
+      # above. The PAT is still needed on checkout, which pushes the tag and
+      # version bump below.
       - name: Build and Publish
-        env:
-          # Publishing targets rendreal/packages. The repo's own GITHUB_TOKEN
-          # cannot write there, so this PAT must carry write:packages for the
-          # rendreal org as well as the read it already has for mixam-platform.
-          GITHUB_TOKEN: ${{ secrets.PACKAGES_ACCESS_TOKEN }}
         run: |
           ./gradlew publish
       - name: Tag and Bump Version
