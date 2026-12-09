@@ -1,33 +1,136 @@
 plugins {
-    id 'java'
+    id 'java-library'
     id 'maven-publish'
-    id 'org.openapi.generator' version '7.11.0'
+    id 'org.openapi.generator' version '7.28.0'
 }
 
 group = 'com.rendreal.artifex'
-description = '360-api-java-sdk'
+description = 'Java SDK for the Rendreal 360 API (tenant API)'
 
-// 1. Dynamic Versioning for Local Snapshots
+// `./gradlew publishToMavenLocal -Plocal` publishes a -SNAPSHOT of the current version to ~/.m2, to try in a consumer
 if (project.hasProperty('local') && !project.version.toString().endsWith('-SNAPSHOT')) {
     project.version = "${project.version}-SNAPSHOT"
 }
 
+ext {
+    // Provided by the consumer; build against the line mixam-shop runs (Boot 3.5). See -Pspring7 below.
+    springFrameworkVersion = '6.2.19'
+    jacksonVersion = '2.19.4'
+    jakartaAnnotationVersion = '2.1.1'
+    // The Spring the tests run on; -Pspring7 changes it, never the version the jar is compiled against
+    testSpringFrameworkVersion = project.hasProperty('spring7') ? '7.0.11' : springFrameworkVersion
+}
+
 java {
-    sourceCompatibility = '21'
     withSourcesJar()
+}
+
+tasks.withType(JavaCompile).configureEach {
+    // Built on JDK 25 in CI; runs on Java 21, the oldest consumer's runtime
+    options.release = 21
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    compileOnly platform("org.springframework:spring-framework-bom:${springFrameworkVersion}")
+    compileOnly platform("com.fasterxml.jackson:jackson-bom:${jacksonVersion}")
+    // compileOnly is Maven's "provided": the consumer supplies these, so the jar never brings its own Spring or Jackson
+    compileOnly 'org.springframework:spring-web'
+    compileOnly 'org.springframework:spring-context'
+    compileOnly 'com.fasterxml.jackson.core:jackson-databind'
+    compileOnly 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310'
+    compileOnly "jakarta.annotation:jakarta.annotation-api:${jakartaAnnotationVersion}"
+
+    testImplementation platform("org.springframework:spring-framework-bom:${springFrameworkVersion}")
+    testImplementation platform("com.fasterxml.jackson:jackson-bom:${jacksonVersion}")
+    testImplementation platform('org.junit:junit-bom:6.1.3')
+    testImplementation 'org.springframework:spring-web'
+    testImplementation 'org.springframework:spring-context'
+    testImplementation 'org.springframework:spring-test'
+    testImplementation 'com.fasterxml.jackson.core:jackson-databind'
+    testImplementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310'
+    testImplementation "jakarta.annotation:jakarta.annotation-api:${jakartaAnnotationVersion}"
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation 'org.assertj:assertj-core:3.27.7'
+    // MockRestServiceServer's request matchers
+    testImplementation 'org.hamcrest:hamcrest:3.0'
+    testImplementation 'com.jayway.jsonpath:json-path:3.0.0'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+// -Pspring7 runs the tests on the Spring line Boot 4 consumers use. The main classes are still compiled against Spring
+// 6.2, as released; only the test runtime classpath moves to Spring 7, so the tests run the released bytecode on it.
+configurations.testRuntimeClasspath {
+    resolutionStrategy.eachDependency { details ->
+        if (details.requested.group == 'org.springframework') {
+            details.useVersion(testSpringFrameworkVersion)
+        }
+    }
+}
+
+tasks.named('test', Test) {
+    useJUnitPlatform()
+    systemProperty 'expectedSpringVersion', testSpringFrameworkVersion
+}
+
+openApiGenerate {
+    generatorName = 'java'
+    library = 'resttemplate'
+    // The tenant subset of the API (what tenants and partners call), not the full schema with the admin API.
+    // Committed as downloaded; see the README to refresh it.
+    inputSpec = "$projectDir/src/main/openapi/tenant.json"
+    outputDir = layout.buildDirectory.dir('generated/openapi').get().asFile.path
+    invokerPackage = 'com.rendreal.artifex.invoker'
+    apiPackage = 'com.rendreal.artifex.api'
+    modelPackage = 'com.rendreal.artifex.model'
+    generateApiTests = false
+    generateModelTests = false
+    generateApiDocumentation = false
+    generateModelDocumentation = false
+    configOptions = [
+            useJakartaEe           : 'true',
+            dateLibrary            : 'java8',
+            serializationLibrary   : 'jackson',
+            openApiNullable        : 'false',
+            hideGenerationTimestamp: 'true',
+            generateBuilders       : 'true',
+    ]
+}
+
+sourceSets {
+    main {
+        java {
+            srcDir layout.buildDirectory.dir('generated/openapi/src/main/java')
+        }
+    }
+}
+
+tasks.named('compileJava') {
+    dependsOn 'openApiGenerate'
+}
+
+tasks.named('sourcesJar') {
+    dependsOn 'openApiGenerate'
+}
+
+// Reproducible jars
+tasks.withType(AbstractArchiveTask).configureEach {
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
 }
 
 publishing {
     publications {
         mavenJava(MavenPublication) {
             from components.java
-            groupId = 'com.rendreal.artifex'
             artifactId = '360-api-java-sdk'
-            version = project.version
 
             pom {
                 name = '360-api-java-sdk'
-                description = 'Java SDK for the Rendreal 360 API'
+                description = project.description
                 url = 'https://github.com/rendreal/360-api-java-sdk'
                 scm {
                     connection = 'scm:git:https://github.com/rendreal/360-api-java-sdk.git'
@@ -38,96 +141,16 @@ publishing {
         }
     }
     repositories {
-        // Point to local Maven repository for snapshots, fallback to GitHub Packages for releases
-        if (project.hasProperty('local')) {
-            mavenLocal()
-        } else {
-            maven {
-                // Scoped to this SDK's own repo rather than the shared
-                // rendreal/packages host. Maven package visibility is inherited
-                // from the linked repo with no per-package override, so this is
-                // what lets the SDK be public without also publishing the
-                // Cimpress API clients that live in rendreal/packages.
-                name = "GitHubPackages"
-                url = uri("https://maven.pkg.github.com/rendreal/360-api-java-sdk")
-                credentials {
-                    username = System.getenv("GITHUB_ACTOR")
-                    password = System.getenv("GITHUB_TOKEN")
-                }
+        maven {
+            // This repo's own registry, not the shared rendreal/packages one: Maven package visibility follows the
+            // linked repo, so this is what lets the SDK be public without also publishing the Cimpress API clients
+            // that live in rendreal/packages.
+            name = 'GitHubPackages'
+            url = uri('https://maven.pkg.github.com/rendreal/360-api-java-sdk')
+            credentials {
+                username = System.getenv('GITHUB_ACTOR')
+                password = System.getenv('GITHUB_TOKEN')
             }
         }
     }
-}
-
-repositories {
-    mavenCentral()
-    mavenLocal()
-}
-
-dependencies {
-    implementation platform('com.fasterxml.jackson:jackson-bom:2.17.2')
-    implementation 'com.fasterxml.jackson.core:jackson-annotations'
-    implementation 'com.fasterxml.jackson.core:jackson-databind'
-    implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310'
-    implementation 'org.openapitools:jackson-databind-nullable:0.2.6'
-    implementation 'io.swagger.core.v3:swagger-annotations:2.2.22'
-    implementation 'com.google.code.findbugs:jsr305:3.0.2'
-    implementation 'javax.annotation:javax.annotation-api:1.3.2'
-
-    implementation 'org.springframework:spring-web:6.1.3'
-    implementation 'org.springframework:spring-context:6.1.3'
-}
-
-// 2. Dynamic OpenAPI Generator Setup
-openApiGenerate {
-    generatorName = "java"
-
-    // Check if -Plocal is passed, and allow overriding the local URL/file via CLI
-    if (project.hasProperty('local')) {
-        remoteInputSpec = project.findProperty('apiSpecUrl') ?: "http://localhost:8081/api/schema"
-    } else {
-        remoteInputSpec = "https://360.prod.rendreal.ai/api/schema"
-    }
-
-    outputDir = "$projectDir/target"
-    apiPackage = "com.rendreal.artifex.api"
-    modelPackage = "com.rendreal.artifex.model"
-    invokerPackage = "com.rendreal.artifex.invoker"
-    configOptions = [
-            dateLibrary: "java8",
-            library: "resttemplate",
-            useJakartaEe: "false",
-            serializationLibrary: "jackson",
-            generateBuilders: "true"
-    ]
-}
-
-sourceSets {
-    main {
-        java {
-            srcDir "$projectDir/target/src/main/java"
-        }
-    }
-}
-
-clean {
-    delete "$projectDir/target"
-}
-
-// The generator overwrites the files it emits but never removes ones it no
-// longer emits, so the com.artifex -> com.rendreal.artifex rename would leave
-// the old tree sitting in target/ on any existing checkout and compile it into
-// the jar alongside the new one. Clear the generated sources each run.
-tasks.named('openApiGenerate') {
-    doFirst {
-        delete "$projectDir/target/src"
-    }
-}
-
-tasks.named('compileJava') {
-    dependsOn 'openApiGenerate'
-}
-
-tasks.named('sourcesJar') {
-    dependsOn 'openApiGenerate'
 }
